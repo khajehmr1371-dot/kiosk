@@ -23,7 +23,7 @@ final class NativeBoard extends FrameLayout {
     boolean online=false,sound=true,mediaVisible=false;
     int page=0, pages=1; long nextPage=0;
     Fit clock,date,connection,soundLabel; TextView tickerLabel;
-    String activePageKey="";
+    String activePageKey="", tickerRenderKey="";
     final Runnable heartbeat=new Runnable(){public void run(){
         updateClock(); if(pages>1 && SystemClock.uptimeMillis()>=nextPage){page=(page+1)%pages;nextPage=SystemClock.uptimeMillis()+12000;drawQueue();}
         ui.postDelayed(this,1000);
@@ -94,7 +94,10 @@ final class NativeBoard extends FrameLayout {
         int sh=Math.max(1,h-hh-th-fh);
         setBackgroundColor(c("backgroundColor",0xff07111f));
         place(this,header,0,0,w,hh);place(this,stage,0,hh,w,sh);
-        ticker.setVisibility(th>0?VISIBLE:GONE);if(th>0)place(this,ticker,0,hh+sh,w,th);
+        ticker.setVisibility(th>0?VISIBLE:GONE);if(th>0){
+            FrameLayout.LayoutParams tp=(FrameLayout.LayoutParams)ticker.getLayoutParams();
+            if(tp==null||tp.width!=w||tp.height!=th||tp.topMargin!=hh+sh||tp.leftMargin!=0)place(this,ticker,0,hh+sh,w,th);
+        }
         footer.setVisibility(fh>0?VISIBLE:GONE);if(fh>0)place(this,footer,0,h-fh,w,fh);
         header.removeAllViews();header.setBackgroundColor(c("headerColor",0xff071725));
         int gap=sx(15),logo=Math.min(hh-sy(20),sx(72)),controlW=Math.min(sx(270),w/3),clockW=Math.min(sx(185),w/5);
@@ -114,14 +117,20 @@ final class NativeBoard extends FrameLayout {
         int bh=Math.max(1,hh*40/100),cw=Math.max(1,(controlW-gap*2)/2);
         action("تنظیمات",gap,(hh-bh)/2,cw,bh,settings);action(sound?"صدا روشن":"صدا خاموش",gap+cw+gap/2,(hh-bh)/2,cw,bh,toggle);
         updateClock();updateConnection();
-        ticker.removeAllViews();ticker.setBackgroundColor(c("tickerBackground",0xff07131f));footer.removeAllViews();footer.setBackgroundColor(0xff030913);
-        if(th>0){
+        // R117: a queue/doctor update must not detach and restart the native marquee.
+        String tickerKey=w+"|"+h+"|"+th+"|"+c("tickerBackground",0xff07131f)+"|"+c("tickerLabelColor",0xff8be7ff)+"|"+c("tickerTextColor",0xffffe7a0)+"|"+scale("tickerScale")+"|"+tickerMessage();
+        boolean rebuildTicker=!tickerKey.equals(tickerRenderKey)||ticker.getChildCount()==0;
+        footer.removeAllViews();footer.setBackgroundColor(0xff030913);
+        if(th>0&&rebuildTicker){
+            tickerRenderKey=tickerKey;
+            ticker.removeAllViews();ticker.setBackgroundColor(c("tickerBackground",0xff07131f));
             int labelWidth=Math.min(w/3,sx(160));
             Fit lab=text(ticker,"زیرنویس نمایشگر",c("tickerLabelColor",0xff8be7ff),sx(18),true,Gravity.CENTER,w-labelWidth-gap,sy(9),labelWidth,th-sy(18));
             lab.setBackground(shape(0xff102b3b,0xff245267,sx(10)));
             TextView tr=new TextView(ctx);tr.setText(tickerMessage());tr.setTextColor(c("tickerTextColor",0xffffe7a0));tr.setTypeface(Typeface.DEFAULT,Typeface.BOLD);tr.setTextSize(TypedValue.COMPLEX_UNIT_PX,Math.min(th*.58f,sx(28)*scale("tickerScale")));
             tr.setSingleLine(true);tr.setTextDirection(View.TEXT_DIRECTION_RTL);tr.setGravity(Gravity.CENTER_VERTICAL|Gravity.RIGHT);tr.setEllipsize(TextUtils.TruncateAt.MARQUEE);tr.setMarqueeRepeatLimit(-1);tr.setSelected(true);
             place(ticker,tr,gap,0,Math.max(1,w-labelWidth-3*gap),th);
+            tickerLabel=tr;
         }
         if(fh>0)text(footer,"© هلدینگ باستیان  |  تهیه و توسعه توسط هلدینگ باستیان  |  "+AppUpdater.versionName(ctx),c("copyrightColor",0xff7891a1),sx(13),true,Gravity.CENTER,0,0,w,fh);
         int side=mediaVisible&&w>h?Math.max(w/4,sx(235)):w;
